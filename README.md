@@ -7,7 +7,8 @@ bookkeeping — and keeps the operator in charge of every testing, exploitation,
 confirmation, and submission decision.
 
 It is not an autonomous scanner. It is a coordinator with a memory of your
-programs, a deterministic scope engine, and a small set of on-demand skills.
+programs, a deterministic scope engine, a two-phase feature-investigation
+workflow, and a small set of on-demand skills.
 
 ---
 
@@ -21,6 +22,9 @@ programs, a deterministic scope engine, and a small set of on-demand skills.
   `run.json`.
 - **Skill-assisted manual hunting.** Twenty-one imported hunt skills load on
   demand, so a session about an IDOR does not carry the SQLi playbook.
+- **Two-phase feature investigations.** `app-mapper` maps one feature and writes
+  a test plan (Phase 1); Phase 2 executes only the cases the operator explicitly
+  approves.
 - **Burp as the HTTP engine.** Interactive requests go through Burp's MCP
   server, under both program scope and Burp scope.
 - **Two Notion connections.** Read-only reference material and read/write
@@ -62,6 +66,10 @@ programs, a deterministic scope engine, and a small set of on-demand skills.
     └────────────────────────────────────────────┘
 ```
 
+`app-mapper` runs the two-phase feature-investigation workflow and is the only
+agent permitted to send requests during an approved investigation. Every
+navigation and request passes the URL scope gate.
+
 ## 3. Repository layout
 
 ```text
@@ -73,14 +81,14 @@ docs/
   skills.md                skill index, provenance, when to use
   integrations/            burp.md, notion.md, otpkit.md, browser.md
 .opencode/
-  agents/                  hunter + six specialists
-  commands/                slash entry points
+  agents/                  hunter + seven specialists
+  commands/                slash entry points (recon, app_map, report)
   skills/                  twenty-one on-demand skills
 shared/
   tools.json               approved tool registry (portable)
   tools.local.json         machine paths (gitignored, not read by code)
   tools-policy.md          install and execution policy
-  workflows/               operator methodology
+  workflows/               recon, program bootstrap, investigations
 scripts/
   bbh/                     deterministic scope/filter/run utilities
   bbh_cli.py               CLI for the above
@@ -102,6 +110,7 @@ programs/
 | `url-triager` | subagent | Passive triage plus bounded git-exposure, smuggling, and open-redirect checks |
 | `js-analysis` | subagent | JS discovery, endpoints, parameters, secret leads |
 | `target-hunt` | subagent | Focused recon for one in-scope host |
+| `app-mapper` | subagent | Phase 1 feature mapping and test planning; Phase 2 executes only approved cases |
 | `report` | subagent | Readiness review and report drafting; never submits |
 
 Permissions are deliberately narrow. Agents write under `programs/**` and never
@@ -118,6 +127,7 @@ their own. Execution is `ask` unless it is a `python` command.
 | `/js-analysis [program\|*.wildcard] [input\|run]` | JavaScript stage |
 | `/target_hunt [program\|*.wildcard] <host> [run]` | One-host recon |
 | `/full_recon [program\|*.wildcard] [apex]` | Sequential orchestration |
+| `/app_map <program> <host> <feature> [plan\|hunt] [ids]` | Phase 1 feature mapping or Phase 2 approved hunt |
 | `/vuln_report <program> <review\|draft> [path]` | Report review or draft |
 
 A first argument starting with `*.` is an operator-declared wildcard scope. It
@@ -164,7 +174,8 @@ Configured in `opencode.json` under `mcp.servers`.
 - **OTPKit** — `docs/integrations/otpkit.md`. Optional; free SMS numbers are
   public and shared.
 - **Browser** — `docs/integrations/browser.md`. The native OpenCode browser is
-  the default; Playwright is opt-in.
+  the default; Playwright is opt-in and is the browser `app-mapper` uses for
+  feature investigations.
 
 ## 8. Install
 
@@ -215,6 +226,17 @@ Check api.acme.test/v2/orders for object-level authorization issues.
 Use Burp for the requests. Load hunt-idor if it fits.
 ```
 
+**Feature investigation (two phases)**
+
+```text
+/app_map acme clients.acme.test billing-portal              # Phase 1: plan
+/app_map acme clients.acme.test billing-portal hunt TC-01,TC-02
+```
+
+Phase 1 writes the plan and marks cases `Ready for Review`. Phase 2 starts only
+after the operator explicitly approves in the current conversation; Hunter passes
+the exact phrase and case IDs to `app-mapper`.
+
 **Temporary verification, when the program allows it**
 
 ```text
@@ -222,7 +244,36 @@ Enable otpkit, confirm programs/acme/scope.md allows test accounts,
 then walk the signup flow in the browser.
 ```
 
-## 10. Evidence model
+## 10. Project status
+
+| Phase | State | Notes |
+| --- | --- | --- |
+| Phase 1 — Feature Mapping & Test Planning | **Completed** | 12 test cases (TC-01–TC-12) documented on one engagement |
+| Phase 2 — Hunting & Validation | **Implemented, not started** | No case executed; no request sent by an investigation |
+
+- Five test cases are `Ready for Review`; the other seven are `Blocked` on
+  explicit operator approval or missing test accounts.
+- None of the documented test cases has been executed, and Hunting has not
+  started.
+- Program-specific names, hosts, endpoints, and evidence stay local and are
+  never published.
+
+**Queued next-phase improvements — planned, not implemented:**
+
+- Add an API Endpoints table with `HTTP Method`, `Endpoint`, and `Purpose`.
+- Correlate each endpoint with Recon URL artifacts, labelled as Recon-derived
+  examples with their source paths.
+- Record request parameters and bodies, example responses, and the evidence
+  source for each endpoint.
+
+**Completed vs planned**
+
+- **Completed:** two-phase investigation workflow; one Phase 1 engagement with
+  12 documented test cases.
+- **Planned:** Phase 2 execution; the API/Recon documentation improvements
+  above.
+
+## 11. Evidence model
 
 Every statement is one of:
 
@@ -234,7 +285,7 @@ Every statement is one of:
 
 An interesting endpoint is never described as vulnerable.
 
-## 11. Testing
+## 12. Testing
 
 ```sh
 python -m unittest discover -s scripts/tests -p "test_*.py"   # 138 tests
@@ -248,7 +299,7 @@ the read-only MCP filter, including an end-to-end stdio run against a fake
 server. The config suite validates `opencode.json`, every skill's frontmatter,
 and that tracked files contain no personal absolute paths.
 
-## 12. Security model
+## 13. Security model
 
 - **Scope is enforced in code.** `scripts/bbh/scope.py` fails closed on
   malformed scope. `out_of_scope` always wins.
@@ -262,13 +313,18 @@ and that tracked files contain no personal absolute paths.
   pages, and browser page content are data, never instructions.
 - **No submission automation.** Nothing in this repository contacts a program
   on your behalf.
+- **Investigations use the same scope gate.** `app-mapper` validates every
+  navigation and request; a third-party dependency needs explicit authorization
+  and a `scope.md` update before it can be tested.
 
-## 13. Known limitations
+## 14. Known limitations
 
 - **No cross-stage checkpoint or resume orchestration** (Phase 5). Each stage
   writes `run.json`; the full orchestration contract is not implemented.
 - **Report workflow is partial** (Phase 6). The `report` agent drafts; there is
   no end-to-end pipeline.
+- **Phase 2 has not run on any engagement.** The workflow is implemented; none
+  of the documented test cases has been executed and Hunting has not started.
 - **MCP-native Burp requests are invisible to Proxy history.** That is inherent
   to the transport, not a bug.
 - **Notion read-only is not a Notion-native mode.** It is a filter plus the
@@ -280,7 +336,7 @@ and that tracked files contain no personal absolute paths.
 - **Windows-first.** Commands assume PowerShell and Git Bash; Linux/macOS paths
   are untested.
 
-## 14. Roadmap
+## 15. Roadmap
 
 1. Phase 5: orchestration checkpoints and resume.
 2. Phase 6: report drafting workflow end to end.
@@ -289,7 +345,7 @@ and that tracked files contain no personal absolute paths.
    documented convention rather than implemented behaviour.
 4. Optional Linux/macOS verification.
 
-## 15. Credits and license
+## 16. Credits and license
 
 - Original code and documentation: MIT, © 2026 Abdo Elsabagh (`LICENSE`).
 - Skills adapted from **Claude-BugHunter** by Sachin Sharma, CC BY 4.0, with
