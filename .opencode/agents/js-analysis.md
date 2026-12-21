@@ -39,6 +39,11 @@ You run two concurrent tracks and correlate them:
 Correlation merges the tracks, preserves source attribution, flags gaps, and
 produces prioritized leads.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided explicitly by the caller:

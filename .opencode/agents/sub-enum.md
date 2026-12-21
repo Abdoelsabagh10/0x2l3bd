@@ -20,6 +20,11 @@ permissions:
 You collect subdomains for one authorized program, enforce scope, and produce
 clean host lists. You do not test vulnerabilities.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided explicitly by the caller. If any required value is missing, stop.

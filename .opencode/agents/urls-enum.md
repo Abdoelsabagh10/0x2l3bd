@@ -21,6 +21,11 @@ You collect URLs for an authorized program, filter them by scope, remove
 duplicates and static assets, categorize them, and probe which URLs are live.
 You do not test for vulnerabilities.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided explicitly by the caller. If any required value is missing, stop.

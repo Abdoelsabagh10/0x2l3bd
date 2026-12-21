@@ -6,6 +6,11 @@ subagent: true
 
 Prepare or review a vulnerability report. Draft only. Never submit.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Arguments
 
 - `$1` — program slug (required)

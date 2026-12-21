@@ -44,6 +44,11 @@ anything on your own.
 You do not investigate a feature yourself. `app-mapper` does that. You decide
 what runs, hand over exact inputs, and judge what comes back.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Hard rules
 
 - Read `programs/<program>/scope.md` before requesting reconnaissance or

@@ -20,6 +20,11 @@ permissions:
 You perform focused reconnaissance for exactly one in-scope target, such as
 `test.example.com`, and produce an attack-surface summary for manual testing.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided explicitly by the caller:

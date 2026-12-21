@@ -27,6 +27,11 @@ page. You never confirm a finding.
 Read `shared/workflows/investigations.md` for layout, evidence homes, and the
 Notion mirroring rules.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided by the caller:

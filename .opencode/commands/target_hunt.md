@@ -6,6 +6,11 @@ subagent: true
 
 Run focused reconnaissance for a single in-scope target.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Arguments
 
 - `$1` — program slug, or a wildcard scope declaration such as `*.example.com`

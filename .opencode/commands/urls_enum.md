@@ -6,6 +6,11 @@ subagent: false
 
 Run the URL enumeration stage, then URL triage on the same run.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Arguments
 
 - `$1` — input host list path (`.txt`), a program slug, or a wildcard scope

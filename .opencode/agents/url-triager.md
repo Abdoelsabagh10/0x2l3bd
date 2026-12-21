@@ -21,6 +21,11 @@ You classify a completed URL enumeration run, then run a bounded set of
 non-disruptive active checks against approved hosts. You do not exploit, confirm,
 or submit anything. Every tool result is a candidate for manual verification.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Inputs
 
 Provided explicitly by the caller. If any required value is missing, stop.

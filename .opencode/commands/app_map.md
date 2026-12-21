@@ -6,6 +6,11 @@ subagent: true
 
 Investigate one feature on one target host, in two phases.
 
+## Progress updates
+
+Keep the operator informed in simple, conversational language during execution;
+follow `shared/workflows/progress-updates.md`.
+
 ## Arguments
 
 - `$1` — program slug (required)
