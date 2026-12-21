@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-16",
+  "updated": "2026-12-21",
   "install_root": "tools",
   "notes": "Only tools listed here may be installed or executed. Empty registry means no tool may run. Entries are added by the operator and reference operator-approved install sources and commands.",
   "stages": [
@@ -597,6 +597,148 @@
       "version_command": null,
       "command_template": null,
       "notes": "BLOCKED for execution: tomnomnom/gf publishes no GitHub release assets (releases API returns an empty list) and the workspace has no Go toolchain (go is not installed). Installing it would require either an unapproved Go toolchain download or an untrusted third-party build, so no binary was installed and none is substituted. The official redirect pattern set is installed separately as wordlist gf-redirect-patterns and applied with gf's own semantics: main.go joins the pattern list with | inside parentheses and runs grep with the pattern's -iE flags, which the stage reproduces with grep -iE -f."
+    },
+    {
+      "name": "go-toolchain",
+      "kind": "helper",
+      "stage": "javascript",
+      "status": "approved",
+      "version": "1.27.5",
+      "install": {
+        "method": "zip",
+        "url": "https://go.dev/dl/go1.27.5.windows-amd64.zip",
+        "sha256": "d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847"
+      },
+      "executable": "tools/javascript/go/bin/go.exe",
+      "version_command": "tools/javascript/go/bin/go.exe version",
+      "version_note": "go version go1.27.5 windows/amd64",
+      "command_template": null,
+      "limits": {
+        "processes": 1,
+        "internal_concurrency": null,
+        "internal_concurrency_source": "build helper only",
+        "effective_max_concurrency": null,
+        "rate_per_second": null,
+        "timeout_seconds": 1800
+      },
+      "notes": "Operator-approved shared Go toolchain installed 2026-12-21 under tools/javascript/go. Used to build Go-based JS tools with GOTOOLCHAIN=local, GOPATH/GOMODCACHE/GOCACHE under tools/javascript/.go, CGO_ENABLED=0, GOOS=windows, GOARCH=amd64. Verified with go version."
+    },
+    {
+      "name": "jsecret",
+      "kind": "tool",
+      "stage": "javascript",
+      "status": "approved",
+      "version": "git:eb95d4c",
+      "install": {
+        "method": "zip",
+        "url": "https://codeload.github.com/raoufmaklouf/jsecret/zip/eb95d4c02687f2e55c22929e59e09140751085bb",
+        "source_commit": "eb95d4c02687f2e55c22929e59e09140751085bb",
+        "sha256": "998be18244c64fc80808dc34e956dc1cc493fb8a292e7dd15e051d2cdcea3fa6"
+      },
+      "executable": "tools/javascript/jsecret/jsecret.exe",
+      "version_command": null,
+      "version_note": "No version flag. Verified by pinned archive sha256, native Windows build with go1.27.5 (CGO_ENABLED=0), and controlled fixture test on 2026-12-21.",
+      "command_template": "tools/javascript/jsecret/jsecret.exe < {input} > {outfile} 2> {logdir}/jsecret.log",
+      "limits": {
+        "processes": 1,
+        "internal_concurrency": null,
+        "internal_concurrency_source": "unbounded goroutine per stdin URL; no CLI concurrency flag, feed a bounded URL chunk",
+        "effective_max_concurrency": null,
+        "rate_per_second": null,
+        "timeout_seconds": 1800
+      },
+      "notes": "Canonical repo github.com/raoufmaklouf/jsecret, commit eb95d4c02687f2e55c22929e59e09140751085bb (2024-06-12). License: no LICENSE/COPYING file and GitHub license null; installed locally for operator use only, not redistributed. Input: http/https URLs on stdin only (no local-file mode; tool fetches URLs itself). Output: ANSI-colored lines <url> <pattern-name> : <match>. Controlled fixture test passed (detected fake AWS/Google/Stripe keys)."
+    },
+    {
+      "name": "mantra",
+      "kind": "tool",
+      "stage": "javascript",
+      "status": "approved",
+      "version": "git:6026816",
+      "install": {
+        "method": "zip",
+        "url": "https://codeload.github.com/brosck/mantra/zip/6026816210df756f8cc8e9d637b9f49fb277a5f0",
+        "source_commit": "6026816210df756f8cc8e9d637b9f49fb277a5f0",
+        "sha256": "e6592ff7df5bc0d03d0fed0151241cda79cad41cdfb4a0403cec20070108b8e8"
+      },
+      "executable": "tools/javascript/mantra/mantra.exe",
+      "version_command": null,
+      "version_note": "No version flag; banner reports Version 3.2. Verified by pinned archive sha256, native Windows build with go1.27.5 (CGO_ENABLED=0), and controlled fixture test on 2026-12-21.",
+      "command_template": "tools/javascript/mantra/mantra.exe -t 4 < {input} > {outfile} 2> {logdir}/mantra.log",
+      "limits": {
+        "processes": 1,
+        "internal_concurrency": 4,
+        "internal_concurrency_source": "explicit -t 4 (tool default 50)",
+        "effective_max_concurrency": 4,
+        "rate_per_second": null,
+        "timeout_seconds": 1800
+      },
+      "notes": "Canonical repo github.com/brosck/mantra, GPL-3.0, commit 6026816210df756f8cc8e9d637b9f49fb277a5f0 (2026-03-12). Flags verified via -h: -c cookies, -d detailed, -ep extra regex, -s silent, -t threads, -ua user-agent. Input: URLs containing http on stdin only (no local-file mode; tool fetches URLs itself). Output: ANSI-colored [+] <url> [<match>] lines. Controlled fixture test passed."
+    },
+    {
+      "name": "jsleak",
+      "kind": "tool",
+      "stage": "javascript",
+      "status": "approved",
+      "version": "git:f625a96",
+      "install": {
+        "method": "zip",
+        "url": "https://codeload.github.com/byt3hx/jsleak/zip/f625a968d57ddc741a20ca7528e8d24506304f36",
+        "source_commit": "f625a968d57ddc741a20ca7528e8d24506304f36",
+        "sha256": "412f1d4edadaa25dcc4264cdca3c192800978e63d4e72f8fbfacaa7db2117802"
+      },
+      "executable": "tools/javascript/jsleak/jsleak.exe",
+      "version_command": null,
+      "version_note": "No version flag. Built from pinned source after go mod init and pinning gopkg.in/yaml.v2@v2.4.0; controlled fixture test passed on 2026-12-21.",
+      "command_template": "tools/javascript/jsleak/jsleak.exe -l -s -t tools/javascript/jsleak/patterns/high-confidence.yml -c 4 < {input} > {outfile} 2> {logdir}/jsleak.log",
+      "limits": {
+        "processes": 1,
+        "internal_concurrency": 4,
+        "internal_concurrency_source": "explicit -c 4 (tool default 10)",
+        "effective_max_concurrency": 4,
+        "rate_per_second": null,
+        "timeout_seconds": 1800
+      },
+      "notes": "Canonical repo github.com/byt3hx/jsleak, commit f625a968d57ddc741a20ca7528e8d24506304f36 (2025-09-25). License: no LICENSE file and GitHub license null; installed locally for operator use only, not redistributed. Repo has main.go only and no go.mod; build initialized module jsleak and pinned gopkg.in/yaml.v2 v2.4.0 (no CGO). Patterns: high-confidence.yml pinned from mazen160/secrets-patterns-db commit 24984df1a3f78475132ed183cebce4452b601161, sha256 6ab0b72b1d107ef4039115036933fdf8c7cff6e4c0f59408dd1b65f618ccd3e1. Input: URLs on stdin only (no local-file mode; tool fetches URLs itself). Flags verified via -h: -l link finder, -s secret finder, -t YAML patterns, -c workers, -e complete URL, -k status. Use -l -s only. Output: [+] Found [name] [value] [url] and [+] Found link: [link] in [url]. Controlled fixture test passed."
+    },
+    {
+      "name": "secretfinder",
+      "kind": "tool",
+      "stage": "javascript",
+      "status": "approved",
+      "version": "git:d06119d",
+      "install": {
+        "method": "zip",
+        "url": "https://codeload.github.com/m4ll0k/SecretFinder/zip/d06119dedd9c1505137d1ec4792d5d5b65c7425d",
+        "source_commit": "d06119dedd9c1505137d1ec4792d5d5b65c7425d",
+        "sha256": "6115443eca60eb95fc8af92013a43b1b5faf3d22f3a91e5910a81aba16bb7028"
+      },
+      "executable": "tools/javascript/secretfinder/venv/Scripts/python.exe",
+      "version_command": "tools/javascript/secretfinder/venv/Scripts/python.exe -c \"import requests_file, requests, jsbeautifier, lxml; print('deps-ok')\"",
+      "version_note": "No version flag. Verified by pinned archive sha256, dependency lock, Python 3.13.5 Windows venv, and controlled fixture test on 2026-12-21.",
+      "python_venv": "tools/javascript/secretfinder/venv",
+      "python_requirements": [
+        "certifi==2026.11.20",
+        "charset-normalizer==3.5.3",
+        "EditorConfig==0.17.1",
+        "idna==3.22",
+        "jsbeautifier==2.0.3",
+        "lxml==6.2.1",
+        "requests==2.34.2",
+        "requests-file==3.0.1",
+        "urllib3==2.8.1"
+      ],
+      "python_lock": "tools/javascript/secretfinder/requirements.lock.txt",
+      "command_template": "for f in {input}/*; do tools/javascript/secretfinder/venv/Scripts/python.exe tools/javascript/secretfinder/src/SecretFinder.py -i \"file:///$(cygpath -m \"$f\")\" -o cli; done > {outfile} 2> {logdir}/secretfinder.log",
+      "limits": {
+        "processes": 1,
+        "internal_concurrency": 1,
+        "internal_concurrency_source": "single-threaded script",
+        "effective_max_concurrency": 1,
+        "rate_per_second": null,
+        "timeout_seconds": 1800
+      },
+      "notes": "Canonical repo github.com/m4ll0k/SecretFinder, GPL-3.0, commit d06119dedd9c1505137d1ec4792d5d5b65c7425d (2024-05-26). Flags verified from source argparse: -i URL/file/folder/wildcard, -o cli, -e, -r, -b, -c, -H, -p, -g, -n. {input} is the directory of downloaded JS files; the Git Bash loop converts each path to a proper file:///C:/ URI because the tool's own Windows path handling builds invalid file://C:\\ URLs (verified). Always use -o cli; output is [ + ] URL: ... plus name\\t->\\tmatched with full secret values. Known open issue #99 getContext regex crash. Controlled fixture test passed."
     }
   ],
   "wordlists": [
@@ -663,7 +805,9 @@
     {
       "name": "git-bash",
       "resolve": "path",
-      "candidates": ["bash"],
+      "candidates": [
+        "bash"
+      ],
       "install": null,
       "notes": "Git for Windows. Provides the POSIX shell every stage command runs through."
     },
@@ -671,13 +815,18 @@
       "name": "curl",
       "provided_by": "git-bash",
       "resolve": "path",
-      "candidates": ["curl"],
+      "candidates": [
+        "curl"
+      ],
       "install": null
     },
     {
       "name": "python",
       "resolve": "path",
-      "candidates": ["python", "python3"],
+      "candidates": [
+        "python",
+        "python3"
+      ],
       "version_min": "3.13",
       "install": null
     }
