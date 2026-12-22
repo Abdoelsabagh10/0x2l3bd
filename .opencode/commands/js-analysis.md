@@ -86,18 +86,28 @@ Follow the workflow in the `js-analysis` agent instructions:
 2. `js fetch` for scope-gated download with bounded concurrency, limits, dedupe,
    resume, URL→file mapping, reachability, and classification. Never execute
    downloaded JavaScript.
-3. Run the two concurrent tracks:
-   - Track A: `js extract` on local files, then run `jsecret`, `mantra`,
-     `jsleak` (URL-only tools fetch URLs themselves; feed only entries from
-     scope-validated `raw/url-file-map.jsonl` with status `downloaded` or
-     `duplicate`, using each entry's `url` field; bounded chunks for `jsecret`)
-     and `SecretFinder` (Git Bash `file:///` loop over local files), then
-     `js tools parse` per tool.
-   - Track B: independent agent source review of the downloaded files, writing
-     `processed/endpoints-agent.txt`, `processed/agent-notes.md`, and
-     `processed/feature-notes-agent.md` separately from tool outputs.
-4. `js correlate` with URL enumeration context, optional Burp history (or
-   `burp_history: not_available`), agent endpoints/notes, and feature notes.
+3. Run `js extract` on local files, then launch all four tools (`jsecret`,
+   `mantra`, `jsleak`, `secretfinder`) concurrently with each other and run
+   Track B (independent agent source review) during the same period.
+   - Give each tool its own input, output, log, exit code, and execution status.
+     Launch all four without waiting for another tool to finish; one tool's
+     failure, timeout, or missing output affects only that tool and must not
+     cancel, block, or prevent the others from running. Record per-tool status
+     separately in `run.json`.
+   - URL-only tools (`jsecret`, `mantra`, `jsleak`) fetch URLs themselves; feed
+     only entries from scope-validated `raw/url-file-map.jsonl` with status
+     `downloaded` or `duplicate`, using each entry's `url` field; use bounded
+     chunks for `jsecret`. `SecretFinder` uses the Git Bash `file:///` loop
+     over local files. Keep existing command templates and concurrency limits.
+   - Track B writes `processed/endpoints-agent.txt`,
+     `processed/agent-notes.md`, and `processed/feature-notes-agent.md`
+     separately from tool outputs.
+   - Wait for all four tools and Track B to finish before parsing or
+     correlating. Then run `js tools parse` separately per tool, skipping a
+     failed tool with no usable output and recording why.
+4. After all tools and Track B have finished, run `js correlate` with URL
+   enumeration context, optional Burp history (or `burp_history: not_available`),
+   agent endpoints/notes, and feature notes.
    It writes the required stage files, separate tool/agent endpoint outputs,
    correlated endpoints/secrets, historical/unobserved endpoints,
    prioritized-findings, correlation report, and feature notes.
@@ -111,8 +121,10 @@ Follow the workflow in the `js-analysis` agent instructions:
 5. Preserve full secret values locally, in private Chat, and on the designated
    writable `notion-bb` JS notes page only; mask values in summaries and never
    commit or push secrets, raw output, program data, tool binaries, or
-   investigation evidence. Validation only when the program permits it and the
-   operator explicitly authorizes a specific safe check.
+   investigation evidence. Treat every extract or tool secret match as an
+   unvalidated candidate, not a finding. Treating a candidate as a finding
+   requires program-permitted validation, explicit operator authorization for a
+   specific safe check, and operator confirmation; never validate by default.
 6. Notion: discover existing program pages with `notion-bb` (`API-post-search`),
    reuse an appropriate parent page, and append/update concise JS notes. Never
    write to `notion-main`. If Notion fails, record the reason and continue.
@@ -122,6 +134,17 @@ Follow the workflow in the `js-analysis` agent instructions:
 8. Update run metadata and summaries, then run
    `python scripts/bbh_cli.py runs verify --program <program> --run-id <run_id> --stage javascript`
    and confirm required files exist and are non-empty.
+
+## Known limitations (non-blocking)
+
+- **`mantra` performance:** large JavaScript bundles can take minutes; keep
+  existing concurrency/rate limits and use bounded batches for full-corpus runs.
+- **Redirect scope enforcement:** `jsecret` and `mantra` follow redirects with
+  their own HTTP clients without per-hop scope checks; feed only scope-validated
+  URLs and freshly revalidate every discovered endpoint, host, and URL.
+- **Secret candidates:** extract and tool matches require validation before
+  being treated as findings; never report them as confirmed without a
+  program-permitted, operator-authorized check and operator confirmation.
 
 ## Outputs
 

@@ -137,12 +137,15 @@ ones.
      `--retry-failed`. State is persisted after each completed URL. Existing
      stored files are never overwritten.
 
-### Phase 2 — two concurrent tracks
+### Phase 2 — parallel tools and two concurrent tracks
 
-Launch Track A and then perform Track B while Track A runs. Do not serialize
-the independent review behind every tool.
+After local files exist, run `js extract` as its own step. Then launch all four
+approved tools concurrently with each other and start Track B during the same
+period. Do not wait for one tool to finish before starting another, and do not
+serialize the independent review behind every tool. Wait for all four tools and
+Track B to finish before parsing or correlating.
 
-#### Track A — automated tools and local static extraction
+#### Track A — local static extraction and automated tools
 
 1. Static extraction from local downloaded files (never executes JavaScript):
    `python scripts/bbh_cli.py js extract --scope <scope.md> --files-dir <run>/raw/files --out-dir <run-dir> --map <run>/raw/url-file-map.jsonl`
@@ -156,16 +159,23 @@ the independent review behind every tool.
    original scope-validated URL). No other URL source is allowed. Never feed
    out-of-scope, ambiguous, historical-only failed URLs, or third-party hosts
    to the tools. Save inputs under `raw/tool-inputs/`.
-3. Run each approved tool with its exact `command_template` from
-   `shared/tools.json`. Raw output goes to `raw/tools/<tool>.out`; stderr goes to
-   `logs/<tool>.log`. Record tool name, version, path, command, exit code, and
-   duration in `run.json`.
+3. Launch all four approved tools concurrently, each with its exact
+   `command_template` from `shared/tools.json`, its own input file, raw output
+   `raw/tools/<tool>.out`, stderr `logs/<tool>.log`, exit code, and execution
+   status. Do not wait for one tool before launching another. Each tool runs
+   independently: a failure, non-zero exit, timeout, or missing output in one
+   tool must not cancel, block, or prevent the other tools from running. Record
+   tool name, version, path, command, start/end time, duration, exit code, and
+   status (`completed`, `failed`, `skipped`, or `blocked`) separately per tool
+   in `run.json`.
    - `jsecret` (URL-only; fetches URLs itself; no concurrency flag, unbounded
      goroutine per stdin URL):
      `tools/javascript/jsecret/jsecret.exe < <run>/raw/tool-inputs/jsecret-urls.txt > <run>/raw/tools/jsecret.out 2> <run>/logs/jsecret.log`
      Feed bounded chunks (for example 25–50 URLs per invocation) and respect
      program rate limits; never pass an unbounded corpus in one run.
-   - `mantra` (URL-only; fetches URLs itself; default 50 threads, capped to 4):
+   - `mantra` (URL-only; fetches URLs itself; default 50 threads, capped to 4;
+     can be slow on large bundles, so keep existing limits and use bounded
+     batches):
      `tools/javascript/mantra/mantra.exe -t 4 < <run>/raw/tool-inputs/mantra-urls.txt > <run>/raw/tools/mantra.out 2> <run>/logs/mantra.log`
    - `jsleak` (URL-only; fetches URLs itself; `-l -s` only, high-confidence
      patterns, workers capped to 4):
@@ -173,10 +183,13 @@ the independent review behind every tool.
    - `secretfinder` (local files; Git Bash loop converting each path to a proper
      `file:///` URI because Windows plain paths fail):
      `for f in <run>/raw/files/*; do tools/javascript/secretfinder/venv/Scripts/python.exe tools/javascript/secretfinder/src/SecretFinder.py -i "file:///$(cygpath -m "$f")" -o cli; done > <run>/raw/tools/secretfinder.out 2> <run>/logs/secretfinder.log`
-   - If a program restriction prohibits live fetching or a specific tool, skip
-     that tool, record why in `run.json` and the summary, and continue with the
-     others. Never substitute a different tool.
-4. Parse each tool output separately:
+   - If a program restriction prohibits live fetching or a specific tool, mark
+     that tool `skipped` with the reason in `run.json` and the summary, and
+     launch or continue the others. Never substitute a different tool.
+   - Wait for all launched tools to finish before parsing or correlation.
+4. After all four tools and Track B have finished, parse each tool output
+   separately. If a tool failed with no usable output, record that it was not
+   parsed and why, then parse the rest:
    `python scripts/bbh_cli.py js tools parse --tool <jsecret|mantra|jsleak|secretfinder> --input <run>/raw/tools/<tool>.out --out-dir <run-dir> --map <run>/raw/url-file-map.jsonl`
    Writes `processed/tools/<tool>-secrets.jsonl` and
    `processed/tools/<tool>-endpoints.jsonl`. Tool endpoints stay separate from
@@ -205,16 +218,22 @@ local-file mode and fetch URLs themselves. No loopback HTTP server or extra
 infrastructure is used in production; the simplest alternative is to feed only
 scope-validated in-scope URLs and accept that already-downloaded resources are
 fetched again. `SecretFinder` analyzes the local files. Do not bypass this by
-starting a local server.
+starting a local server. `jsecret` and `mantra` follow redirects with their own
+HTTP clients, so redirect destinations are not scope-checked per hop; `jsleak`
+does not follow redirects. Never treat a tool-redirected destination as
+authorized, and freshly revalidate all discovered endpoints, hosts, and URLs
+before further use.
 
 #### Track B — independent agent source review (runs alongside Track A)
 
-1. Read the downloaded files under `raw/files/` directly. Never execute them.
-   Review for what regex tools miss: hidden/admin/legacy routes, auth and
-   permission boundaries, tenant/object identifiers, feature flags, GraphQL
-   operations, websocket/event names, client-side trust decisions, request
-   signing, state machines, `postMessage` handlers, dangerous sinks, source-map
-   references, commented/legacy code, and secrets in context.
+1. Perform this review yourself while the four tools are running; do not wait
+   for them to finish. Read the downloaded files under `raw/files/` directly.
+   Never execute them. Review for what regex tools miss: hidden/admin/legacy
+   routes, auth and permission boundaries, tenant/object identifiers, feature
+   flags, GraphQL operations, websocket/event names, client-side trust
+   decisions, request signing, state machines, `postMessage` handlers,
+   dangerous sinks, source-map references, commented/legacy code, and secrets
+   in context.
 2. Write candidate endpoints to `processed/endpoints-agent.txt`, one normalized
    path or URL per line, no annotations. This file is agent-owned; never copy
    tool output into it.
@@ -226,7 +245,8 @@ starting a local server.
 
 ### Phase 3 — correlation, secrets, Notion, and App Mapper
 
-5. Correlate both tracks with recon data:
+5. After all four tools and Track B have finished, correlate both tracks with
+   recon data:
    `python scripts/bbh_cli.py js correlate --scope <scope.md> --out-dir <run-dir> --enum-jsonl <run>/processed/js-urls.jsonl --agent-endpoints <run>/processed/endpoints-agent.txt --agent-notes <run>/processed/agent-notes.md`
    Optional:
    - `--url-list <recon/urls/<run>/processed/categories/javascript.txt>` and/or
@@ -260,9 +280,11 @@ starting a local server.
      only to the designated writable `notion-bb` JS notes page. Never write them
      to `notion-main`, reports, `summary.md`, parent summaries, or public
      channels; mask values in any non-secret summary.
-   - Every secret is a lead, not a confirmed finding. Do not validate secrets by
-     default. Validation is allowed only when the program permits it and the
-     operator explicitly authorizes a specific safe check.
+   - Every secret match from `js extract` or a tool is an unvalidated candidate,
+     not a confirmed finding. Never treat or report a candidate as a finding
+     until the program permits validation, the operator explicitly authorizes a
+     specific safe check, the check is performed, and the operator confirms the
+     result. Do not validate secrets by default.
 7. Feature notes and App Mapper handoff:
    - `processed/feature-notes.md` groups observed endpoints by host and path
      segment. Auth requirements and business purpose stay hypotheses unless
@@ -361,6 +383,27 @@ programs/<program>/recon/runs/<run_id>/run.json
   remain leads until freshly revalidated against the current `scope.md`; flag
   out-of-scope, ambiguous, or unrevalidated items with reasons and evidence
   and let the operator decide whether to proceed.
+
+## Known limitations and future improvements
+
+These are accepted for this release and do not block the workflow:
+
+- **`mantra` performance on large JavaScript bundles:** `mantra` can take
+  minutes on a single multi-megabyte file. Keep its thread limit and the
+  workspace concurrency/rate limits; for large corpora, use bounded batches or
+  chunks rather than unbounded input. A slow `mantra` run must not cancel,
+  block, or delay the other tools.
+- **Redirect destination scope enforcement for `jsecret` and `mantra`:** both
+  tools use their own HTTP clients and follow redirects natively without
+  per-hop scope checks. Inputs remain limited to scope-validated URLs, and all
+  discovered endpoints, hosts, and URLs are freshly revalidated; out-of-scope
+  destinations are flagged and never automatically tested or followed. A
+  scope-enforcing redirect-aware wrapper or proxy is a future improvement, not
+  part of this release.
+- **Secret candidates require validation:** extract and tool secret matches are
+  candidates only. Treating one as a finding requires a program-permitted,
+  operator-authorized safe validation and operator confirmation; never report
+  raw tool matches as confirmed findings.
 
 ## Stop conditions
 

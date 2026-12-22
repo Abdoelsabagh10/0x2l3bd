@@ -97,22 +97,69 @@ The approved JavaScript tool set is `jsecret`, `mantra`, `jsleak`, and
 - Known upstream issue: open issue #99 (`getContext` regex crash).
 - Controlled fixture test passed.
 
-## URL-only limitation
+## Approved workflow implementation
+
+The JS Analysis workflow was approved after a successful single-file
+end-to-end validation run:
+
+- `js extract` runs on the local downloaded files.
+- All four approved tools (`jsecret`, `mantra`, `jsleak`, `SecretFinder`) are
+  launched concurrently with each other, while Track B (independent agent
+  source review) runs during the same period.
+- Each task has its own input, output, log, exit code, timing, and status; one
+  tool's failure, timeout, or missing output must not cancel, block, or prevent
+  the others from running. Existing command templates and concurrency/rate
+  limits are preserved, and protected secret outputs stay under gitignored
+  `programs/` artifacts.
+- Parsing starts only after all four tools and Track B have completed. Each
+  tool output is parsed separately, then `js correlate` merges the tracks and
+  freshly revalidates discovered endpoints, hosts, and URLs against the current
+  `scope.md`; rejected items are recorded with reasons.
+- Out-of-scope, ambiguous, or unrevalidated tool output is never automatically
+  tested, followed, or handed to App Mapper.
+
+The validation run observed genuine overlap across all five tasks (0.035 s
+launch spread and 1.132 s common overlap), zero tool errors, and successful
+correlation with out-of-scope results rejected.
+
+## Known limitations and future improvements
+
+These are accepted for this release and do not block the workflow.
+
+### URL-only tools and redirect scope
 
 `jsecret`, `mantra`, and `jsleak` have no local-file mode and fetch URLs
 themselves. The workflow does not start a loopback HTTP server or add extra
 infrastructure. It feeds only URLs from scope-validated `url-file-map.jsonl`
 entries with status `downloaded` or `duplicate` (each entry's `url` field) and
 accepts that resources already downloaded by `js fetch` are fetched again.
+
 The residual redirect risk is accepted: `jsecret` and `mantra` follow redirects
 themselves, including cross-host redirects, without scope checks, while
 `jsleak` does not follow redirects. Every endpoint, host, or URL discovered in
 tool output is freshly revalidated against the current `scope.md` before being
 treated as eligible; out-of-scope, ambiguous, or unrevalidated results are
 flagged with reasons and evidence, never automatically tested or followed, and
-presented to the operator for the final decision. `SecretFinder` and
-`js extract` analyze the local downloaded files. Downloaded JavaScript is never
-executed.
+presented to the operator for the final decision. A future improvement is a
+scope-enforcing redirect-aware wrapper or proxy for `jsecret` and `mantra`; it
+is not part of this release. `SecretFinder` and `js extract` analyze the local
+downloaded files. Downloaded JavaScript is never executed.
+
+### mantra performance on large bundles
+
+`mantra` can take minutes on a single large JavaScript bundle; the single-file
+validation took about 121 seconds on a 3.4 MB bundle with `-t 4`. Keep existing
+concurrency/rate limits and use bounded batches or chunks for larger corpora. A
+slow `mantra` run must not cancel or block the other tools.
+
+### Secret candidates require validation
+
+Secret matches from `js extract` and all four tools are unvalidated candidates,
+not findings. A candidate must not be treated or reported as a finding until
+the program permits validation, the operator explicitly authorizes a specific
+safe validation check, the check is performed, and the operator confirms the
+result. Do not validate secrets by default, and preserve full values only in
+protected local run artifacts and approved private channels.
 
 ## Workflow commands
 
@@ -145,6 +192,10 @@ python scripts/bbh_cli.py runs verify --program <program> --run-id <run_id> --st
   `completed`. Tool results: jsecret 6 secrets, mantra 5 secrets, jsleak 8
   secrets and 6 links, SecretFinder 3 secrets; correlation merged 3 high-priority
   secrets and 6 endpoints with agent-only and tool-only differences preserved.
+- Single-file end-to-end validation passed: four real tools plus independent
+  Track B review ran concurrently with separate outputs, logs, exit codes, and
+  statuses; parsing and correlation started after all tasks completed; fresh
+  scope revalidation rejected out-of-scope results; `runs verify` passed.
 - Full suite `python -m unittest discover -s scripts/tests -p "test_*.py"` —
   239 tests; only the six pre-existing configuration/scope-expectation failures
   remain (Burp remote config, Playwright disabled expectation, Cake scope
